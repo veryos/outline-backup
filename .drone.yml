@@ -1,0 +1,27 @@
+kind: pipeline
+type: docker
+name: outline-backup
+
+steps:
+  - name: backup
+    image: postgres:alpine
+    commands:
+      - apk add --no-cache tar gzip
+      - mkdir -p /backup
+      - pg_dump -h outline-postgres-1 -U outline -d outline | gzip > /backup/outline_$(date +%Y%m%d).sql.gz
+    environment:
+      PGPASSWORD: outline
+
+  - name: store
+    image: appleboy/drone-ssh
+    settings:
+      host: morzz.com
+      username: root
+      key:
+        from_secret: SSH_KEY
+      script:
+        - mkdir -p /opt/backups/outline
+        - docker cp drone_0:/backup/outline_*.sql.gz /opt/backups/outline/
+
+trigger:
+  event: [cron]
